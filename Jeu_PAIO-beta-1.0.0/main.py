@@ -109,16 +109,12 @@ class Screen:
         showed_text = self.font.render(text, True, text_color)
         self.screen.blit(showed_text, text_pos)
 
-    def change_size(self, zoom: float):
-        screen_size = self.screen.get_size()
-        display = pygame.Surface((int(screen_size[0] / zoom), int(screen_size[0] / zoom)))
-        self.screen.blit(pygame.transform.scale(display, screen_size),(0,0))
-
 # Définition d'un joueur
 class Player(ImgObject):
     ## Propriétés d'OSWALDO
     MAX_SPEED = 210
     STAMINA = 1
+    Abilities = {"Speed": 1, "Stamina": 1}
 
     def __init__(self, x: list, image_name: str):
         super().__init__(x, image_name)
@@ -192,6 +188,7 @@ while playing:
             plat_i = k
             break
         elif not Platforms[k].on_platform(Oswaldo) or (Platforms[k].on_platform(Oswaldo) and Oswaldo.v[1] < 0) and k == len(Platforms)-1:
+            # La vitesse est limitée
             Oswaldo.v[1] = max(min(Oswaldo.v[1]+GRAVITY/FPS, Oswaldo.MAX_SPEED), -Oswaldo.MAX_SPEED)
             Oswaldo.x[1] += Oswaldo.v[1]/FPS
     Oswaldo.x[0] += Oswaldo.v[0]/FPS
