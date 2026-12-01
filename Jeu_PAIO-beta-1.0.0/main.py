@@ -3,13 +3,13 @@
 
 
 ## Bibliothèques ##
+from math import hypot
 import pygame
-
 
 
 ## Fonctions
 # Fonction d'importation d'images
-def load_image(img_name: str):
+def load_image(img_name: str) -> pygame.Surface:
     try:
         loaded_img = pygame.image.load(img_name).convert_alpha()
         return loaded_img
@@ -36,9 +36,6 @@ def play_sound(snd_path: str):
 def distance(o_1: list, o_2: list) -> float:
     return ((o_2[0]-o_1[0])**2+(o_2[1]-o_1[1])**2)**(1/2)
 
-# Fonction liée à la distance entre deux objets et la vélocité du premier
-def expected_distance(o_1: list, o_2: list, v: list) -> float:
-    return ((o_2[0]-o_1[0])**2+(o_2[1]-o_1[1])**2)**(1/2)
 
 ## Classes
 # Définition d'un objet rectangle (bientôt déprécié)
@@ -89,6 +86,11 @@ class Platform(Object):
             return True
         return False
 
+    def next_to_platform(self, thing: Object) -> bool:
+        if self.x[1]-thing.x[1] <= (self.size[1]+thing.size[1])/2 and thing.x[1] <= self.x[1]-self.size[1]/2 and thing.x[1] <= self.x[1]+self.size[1]/2+100 and thing.x[0] <= self.x[0]+self.size[0]/2+60  and thing.x[0] >= self.x[0]-self.size[0]/2-60:
+            return True
+        return False
+
 
 # Définition d'un écran
 class Screen:
@@ -112,10 +114,17 @@ class Screen:
         showed_text = self.font.render(text, True, text_color)
         self.screen.blit(showed_text, text_pos)
 
+    def change_size(self, zoom: float):
+        screen_size = self.screen.get_size()
+        display = pygame.Surface((int(screen_size[0] / zoom), int(screen_size[0] / zoom)))
+        self.screen.blit(pygame.transform.scale(display, screen_size),(0,0))
+
 # Définition d'un joueur
 class Player(ImgObject):
-    speed = 1
-    stamina = 1
+    ## Propriétés d'OSWALDO
+    MAX_SPEED = 210
+    MAX_JUMP_SPEED = 210
+    STAMINA = 1
 
     def __init__(self, x: list, image_name: str):
         super().__init__(x, image_name)
@@ -139,8 +148,10 @@ START_POINT = [300, 700]
 
 # Objets principaux
 Platforms = [Platform([640, 710], [1280, 20]), Platform([-320, 710], [128, 20]), Platform([200, 610], [128, 20])]
-Ground = Platforms[0]
 plat_i = 0
+
+FPS = 200
+GRAVITY = 100
 
 # Initialisation du rendu graphique
 game_state = "MENU"
@@ -149,7 +160,10 @@ pygame.display.set_caption("PAIO")
 Camera = Screen(1280, 720)
 playing = True
 timer = pygame.time.Clock()
-play_music("musics/Theme.wav", True)
+play_music("musics/MainTheme.mp3", True)
+
+# Nombre de pièces
+score = 0
 
 ## Définition d'OSWALDO
 Oswaldo = Player(START_POINT.copy(), "images/Oswaldo.png")
@@ -168,23 +182,25 @@ while playing:
         Camera.draw_text("Appuyez sur Entrée", (Camera.screen.get_width()/2, Camera.screen.get_height()/2), WHITE)
         Camera.draw_text("Oswaldo", (640, 0), BROWN)
         pygame.display.flip()
-        timer.tick(1200)
+        timer.tick(FPS)
         continue
     elif game_state == "GAME":
         pass
     else:
         break
 
-    # Vérification de la plateforme influant sur Oswaldo
-    for k in range(1, len(Platforms)):
-        if distance(Oswaldo.x, Platforms[plat_i].x) > distance(Oswaldo.x, Platforms[k].x) and not Platforms[plat_i].on_platform(Oswaldo):
-            plat_i=k
-    Ground = Platforms[plat_i]
+    # Gestion des la gravité, des collisions et des déplacements
+    for k in range(len(Platforms)):
+        if Platforms[k].on_platform(Oswaldo) and not Oswaldo.v[1] < 0:
+            Oswaldo.v[1] = 0
+            Oswaldo.x[1] = Platforms[k].x[1]-(Platforms[k].size[1]+Oswaldo.size[1])/2
+            plat_i = k
+            break
+        elif not Platforms[k].on_platform(Oswaldo) or (Platforms[k].on_platform(Oswaldo) and Oswaldo.v[1] < 0) and k == len(Platforms)-1:
+            Oswaldo.v[1] = max(min(Oswaldo.v[1]+GRAVITY/FPS, Oswaldo.MAX_JUMP_SPEED), -Oswaldo.MAX_JUMP_SPEED)
+            Oswaldo.x[1] += Oswaldo.v[1]/FPS
+    Oswaldo.x[0] += Oswaldo.v[0]/FPS
 
-    # Gestion des collisions
-    if Ground.on_platform(Oswaldo):
-        Oswaldo.v[1] = 0
-        Oswaldo.x[1] = Ground.x[1]-(Ground.size[1]+Oswaldo.size[1])/2
 
     # Gestion du clavier
     for event in pygame.event.get():
@@ -192,49 +208,41 @@ while playing:
             playing = False
             break
         if event.type == pygame.KEYDOWN and event.key == pygame.K_LEFT:
-            Oswaldo.v[0] = -1
+            # Attention! Ici l'unité de temps est 'fps', pas 's'!
+            Oswaldo.v[0] = -Oswaldo.MAX_SPEED
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_RIGHT:
-            Oswaldo.v[0] = 1
-        elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and Oswaldo.x[1] == Ground.x[1]-(Ground.size[1]+Oswaldo.size[1])/2:
-            Oswaldo.v[1] = -2.1
+            # Attention! Ici l'unité de temps est 'fps', pas 's'!
+            Oswaldo.v[0] = Oswaldo.MAX_SPEED
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and Platforms[plat_i].on_platform(Oswaldo):
+            # Attention! Ici l'unité de temps est 'fps', pas 's'!
+            Oswaldo.v[1] = -210
             play_sound("sounds/Jump.wav")
         elif event.type == pygame.KEYUP and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
             Oswaldo.v[0] = 0
-
-    # Gestion de la gravité, des sauts et des déplacements
-    Oswaldo.v[1] += 1/(Ground.x[1]-Oswaldo.x[1])
-    Oswaldo.x[1] += Oswaldo.v[1]
-    Oswaldo.x[0] += Oswaldo.v[0]
-
-    # Vérification de la plateforme qui influera sur Oswaldo
-    for k in range(1, len(Platforms)):
-        if expected_distance(Oswaldo.x, Platforms[plat_i].x) > expected_distance(Oswaldo.x, Platforms[k].x) and not Platforms[plat_i].on_platform(Oswaldo):
-            plat_i=k
-    Ground = Platforms[plat_i]
-
-    # Gestion de la prochaine collision
 
     # Mise à jour du rendu d'Oswaldo
     if (Oswaldo.v[0] > 0 and not Oswaldo.flipped) or (Oswaldo.v[0] < 0 and Oswaldo.flipped):
         Oswaldo.flip_image(False)
     Oswaldo.update()
 
+
     # Rendu final (dessiner le texte après le reste)
     Camera.screen.fill("black")
     Camera.x[0] = Oswaldo.x[0]-Camera.screen.get_width()/2
     Camera.x[1] = Oswaldo.x[1]-Camera.screen.get_height()/2
+    for n in range(len(Platforms)):
+        Camera.draw(Platforms[n], BROWN)
     Camera.draw_image(Oswaldo)
-    Camera.draw(Ground, BROWN)
     Camera.draw_text("X: "+str(int(Oswaldo.x[0]))+" Y: "+str(int(Oswaldo.x[1])), (0, 600), RED)
-    Camera.draw_text("Temps: "+str(int(21-(pygame.time.get_ticks()%(1050*20))/1050)), (900, 600), GREEN)
-    Camera.draw_text("Oswaldo", (640, 0), BROWN)
+    Camera.draw_text("Temps: "+str(10-(int(pygame.time.get_ticks()/1000)%10)), (900, 600), GREEN)
+    Camera.draw_text("Oswaldo", (640, 0), WHITE)
     pygame.display.flip()
 
     # Gestion du temps
-    if pygame.time.get_ticks()%(1050*20) <= 1:
+    if (pygame.time.get_ticks()/1000)%10 <= 1:
         Oswaldo.x = START_POINT.copy()
         Oswaldo.v = [0, 0]
-    timer.tick(1200)
+    timer.tick(FPS)
 
 # Fin du jeu
 pygame.quit()
