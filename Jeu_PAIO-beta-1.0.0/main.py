@@ -113,8 +113,7 @@ class Screen:
 class Player(ImgObject):
     ## Propriétés d'OSWALDO
     MAX_SPEED = 210
-    STAMINA = 1
-    Abilities = {"Speed": 1, "Stamina": 1}
+    Abilities = {"Jump": 1, "Walk": 1, "Swim": 0, "Run": 0, "Glide": 0, "Climb": 0}
 
     def __init__(self, x: list, image_name: str):
         super().__init__(x, image_name)
@@ -151,6 +150,7 @@ pygame.display.set_caption("PAIO")
 Camera = Screen(1280, 720)
 playing = True
 timer = pygame.time.Clock()
+timer_offset = 0
 play_music("musics/MainTheme.mp3", True)
 
 # Nombre de pièces
@@ -174,6 +174,7 @@ while playing:
         Camera.draw_text("Oswaldo", (640, 0), BROWN)
         pygame.display.flip()
         timer.tick(FPS)
+        timer_offset = pygame.time.get_ticks()
         continue
     elif game_state == "GAME":
         pass
@@ -223,12 +224,12 @@ while playing:
         Camera.draw(Platforms[n], BROWN)
     Camera.draw_image(Oswaldo)
     Camera.draw_text("X: "+str(int(Oswaldo.x[0]))+" Y: "+str(int(Oswaldo.x[1])), (0, 600), RED)
-    Camera.draw_text("Temps: "+str(CYCLE_TIME-(int(pygame.time.get_ticks()/1000)%CYCLE_TIME)), (900, 600), GREEN)
+    Camera.draw_text("Temps: "+str(CYCLE_TIME-(int((pygame.time.get_ticks()-timer_offset)/1000)%CYCLE_TIME)), (900, 600), GREEN)
     Camera.draw_text("Oswaldo", (640, 0), WHITE)
     pygame.display.flip()
 
     # Gestion du temps
-    if (pygame.time.get_ticks()/1000)%CYCLE_TIME <= 1:
+    if ((pygame.time.get_ticks()-timer_offset)/1000)%CYCLE_TIME <= 1:
         Oswaldo.x = START_POINT.copy()
         Oswaldo.v = [0, 0]
     timer.tick(FPS)
